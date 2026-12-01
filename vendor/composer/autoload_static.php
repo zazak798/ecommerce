@@ -6,8 +6,18 @@ namespace Composer\Autoload;
 
 class ComposerStaticInitabd708f86dd11aa8eaea6480edb2a82d
 {
-    public static $fallbackDirsPsr4 = array (
-        0 => __DIR__ . '/..' . '/hcodebr/php-classes/src',
+    public static $prefixLengthsPsr4 = array (
+        'H' =>
+        array (
+            'Hcode\\' => 6,
+        ),
+    );
+
+    public static $prefixDirsPsr4 = array (
+        'Hcode\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/hcodebr/php-classes/src',
+        ),
     );
 
     public static $prefixesPsr0 = array (
@@ -42,7 +52,8 @@ class ComposerStaticInitabd708f86dd11aa8eaea6480edb2a82d
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->fallbackDirsPsr4 = ComposerStaticInitabd708f86dd11aa8eaea6480edb2a82d::$fallbackDirsPsr4;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitabd708f86dd11aa8eaea6480edb2a82d::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitabd708f86dd11aa8eaea6480edb2a82d::$prefixDirsPsr4;
             $loader->prefixesPsr0 = ComposerStaticInitabd708f86dd11aa8eaea6480edb2a82d::$prefixesPsr0;
             $loader->classMap = ComposerStaticInitabd708f86dd11aa8eaea6480edb2a82d::$classMap;
 
