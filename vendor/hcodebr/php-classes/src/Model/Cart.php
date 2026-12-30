@@ -10,6 +10,7 @@ use SQLite3;
 class Cart extends Model {
     
     const SESSION = "Cart";
+    const SESSION_ERROR = "CartError";
 
     public static function getFromSession() 
     {
@@ -118,6 +119,8 @@ class Cart extends Model {
             "idproduct"=>$product->getidproduct()
         ]);
 
+        Cart::getCalculateTotal();
+
     }
 
     public function removeProduct(Product $product, $all = false) 
@@ -141,6 +144,8 @@ class Cart extends Model {
 
         }
 
+        Cart::getCalculateTotal();
+
     }
 
     public function getProducts() 
@@ -162,7 +167,131 @@ class Cart extends Model {
 
     }
     
+    public function getProductsTotals() 
+    {
+
+        $sql = new Sql();
+
+        $results = $sql->select("
+            SELECT SUM(vlprice) AS vlprice, SUM(vlwidth) AS vlwidth, SUM(vlheight) AS vlheight, SUM(vllength) AS vllength, SUM(vlweight) AS vlweight, COUNT(*) AS nrqtd
+            FROM tb_products a
+            INNER JOIN tb_cartsproducts b ON a.idproduct = b.idproduct
+            WHERE b.idcart = :idcart AND b.dtremoved IS NULL
+        ", [
+            ':idcart'=>$this->getidcart()            
+        ]);
+
+        if(count($results) > 0) {
+            return $results[0];
+        } else {
+            return [];
+        }
+
+    }
+
+    public function setFreigth($nrzipcode) 
+    {
+        $nrzipcode = str_replace("-", "", $nrzipcode);
+
+        $totals = $this->getProductsTotals();
+
+        if ($totals['nrqtd'] > 0) {
+
+            // No lugar da consulta aos Correios
+            $result = (object)[
+                'Valor'        => number_format(15 + (float)$totals['vlweight'] * 5, 2, ',', '.'),
+                'PrazoEntrega' => substr($nrzipcode, 0, 1) === '3' ? 3 : 7,
+                'MsgErro'      => ''
+            ];
+
+            if ($result->MsgErro != ''){
+
+                Cart::setMsgError($result->MsgErro);
+
+            } else {
+
+                Cart::clearMsgError();
+
+            }
+
+            $this->setnrdays($result->PrazoEntrega);
+            $this->setvlfreight(Cart::formatValueToDecimal($result->Valor));
+            $this->setdeszipcode($nrzipcode);
+
+            $this->save();
+
+            return $result;
+
+        } else {
+
+        }
+    }
+
+    public static function formatValueToDecimal($value):float
+    {
+
+        $value = str_replace(".", "", $value);
+        return str_replace(",", ".", $value);
+
+    }
+
+    public static function setMsgError($msg) 
+    {
+
+        $_SESSION[Cart::SESSION_ERROR] = $msg;
+
+    }
+
+    public static function getMsgError()
+    {
+
+        $msg = (isset($_SESSION[Cart::SESSION_ERROR])) ? $_SESSION[Cart::SESSION_ERROR] : "";
+
+        Cart::clearMsgError();
+
+        return $msg;
+
+    }
     
+    public static function clearMsgError() 
+    {
+
+        $_SESSION[Cart::SESSION_ERROR] = NULL;
+
+    }
+
+    public function updateFreight() 
+    {
+
+        if ($this->getdeszipcode() != '') {
+
+            $this->setFreigth($this->getdeszipcode());
+
+        }
+
+    }
+    
+    public function getValues() 
+    {
+
+        $this->getCalculateTotal();
+
+        return parent::getValues();
+
+    }
+
+    public function getCalculateTotal() 
+    {
+
+        $this->updateFreight();
+
+        $totals = $this->getProductsTotals();
+
+        $this->setvlsubtotal($totals['vlprice']);
+        $this->setvltotal($totals['vlprice'] + $this->getvlfreight());
+
+    }
+
 };
 
 ?>
